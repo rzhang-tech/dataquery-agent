@@ -61,7 +61,7 @@ User Question
 | Layer | Technology |
 |-------|-----------|
 | Agent Framework | LangGraph |
-| LLM | OpenAI-compatible API (GPT-4o / GPT-5.2) |
+| LLM | Google Gemini 2.5 Flash (via LangChain) |
 | Embedding | BGE-large-en-v1.5 (1024-dim) via HuggingFace TEI |
 | Vector DB | Qdrant |
 | Full-text Search | Elasticsearch 8.x |
@@ -88,7 +88,7 @@ Star schema with 4 dimension tables and 1 fact table:
 - Docker & Docker Compose
 - Python 3.12+
 - Node.js 18+
-- An OpenAI-compatible API key
+- A Google Gemini API key
 
 ### 1. Download the embedding model
 

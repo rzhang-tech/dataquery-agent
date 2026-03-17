@@ -1,0 +1,36 @@
+# API keys - never commit real keys
+backend/conf/app_config.yaml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+backend/logs/
+backend/uv.lock
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Embedding model (too large for git, ~1.3GB)
+docker/embedding/bge-large-en-v1.5/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude Code
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+mysql_data/
+es_data/
+qdrant_data/

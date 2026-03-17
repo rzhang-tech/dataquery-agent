@@ -1,0 +1,176 @@
+tables:
+  - name: dim_region
+    role: dim
+    description: Region dimension table describing the geographic area of orders.
+    columns:
+      - name: region_id
+        role: primary_key
+        description: Unique region identifier.
+        alias: [region ID, area ID]
+        sync: false
+
+      - name: province
+        role: dimension
+        description: US state where the order was placed.
+        alias: [state, US state, location]
+        sync: true
+
+      - name: region_name
+        role: dimension
+        description: Geographic region name such as West, Northeast, etc.
+        alias: [region, area, geographic region]
+        sync: true
+
+      - name: country
+        role: dimension
+        description: Country name of the region.
+        alias: [country, country name]
+        sync: true
+
+  - name: dim_customer
+    role: dim
+    description: Customer dimension table describing customer attributes.
+    columns:
+      - name: customer_id
+        role: primary_key
+        description: Unique customer identifier.
+        alias: [customer ID, user ID]
+        sync: false
+
+      - name: customer_name
+        role: dimension
+        description: Customer name.
+        alias: [customer name, user name, buyer name]
+        sync: true
+
+      - name: gender
+        role: dimension
+        description: Customer gender.
+        alias: [gender, sex]
+        sync: true
+
+      - name: member_level
+        role: dimension
+        description: Customer membership level.
+        alias: [membership level, member tier, loyalty tier]
+        sync: true
+
+  - name: dim_product
+    role: dim
+    description: Product dimension table describing product attributes.
+    columns:
+      - name: product_id
+        role: primary_key
+        description: Unique product identifier.
+        alias: [product ID, item ID]
+        sync: false
+
+      - name: product_name
+        role: dimension
+        description: Product name.
+        alias: [product name, item name]
+        sync: true
+
+      - name: category
+        role: dimension
+        description: Product category.
+        alias: [product category, category, type]
+        sync: true
+
+      - name: brand
+        role: dimension
+        description: Product brand name.
+        alias: [brand, brand name]
+        sync: true
+
+  - name: dim_date
+    role: dim
+    description: Date dimension table for multi-granularity time analysis.
+    columns:
+      - name: date_id
+        role: primary_key
+        description: Unique date identifier in yyyyMMdd format.
+        alias: [date ID, date]
+        sync: false
+
+      - name: year
+        role: dimension
+        description: Year.
+        alias: [year]
+        sync: false
+
+      - name: quarter
+        role: dimension
+        description: Quarter.
+        alias: [quarter, Q]
+        sync: true
+
+      - name: month
+        role: dimension
+        description: Month.
+        alias: [month]
+        sync: false
+
+      - name: day
+        role: dimension
+        description: Day.
+        alias: [day]
+        sync: false
+
+  - name: fact_order
+    role: fact
+    description: Order fact table recording order quantities and amounts.
+    columns:
+      - name: order_id
+        role: primary_key
+        description: Unique order identifier.
+        alias: [order ID]
+        sync: false
+
+      - name: customer_id
+        role: foreign_key
+        description: Foreign key to customer dimension.
+        alias: [customer ID, user ID]
+        sync: false
+
+      - name: product_id
+        role: foreign_key
+        description: Foreign key to product dimension.
+        alias: [product ID, item ID]
+        sync: false
+
+      - name: date_id
+        role: foreign_key
+        description: Foreign key to date dimension.
+        alias: [date, order date]
+        sync: false
+
+      - name: region_id
+        role: foreign_key
+        description: Foreign key to region dimension.
+        alias: [region ID, area ID]
+        sync: false
+
+      - name: order_quantity
+        role: measure
+        description: Quantity of items purchased in the order.
+        alias: [sales volume, quantity, units sold]
+        sync: false
+
+      - name: order_amount
+        role: measure
+        description: Order amount in dollars.
+        alias: [sales amount, order total, revenue]
+        sync: false
+
+metrics:
+  - name: GMV
+    description: Gross Merchandise Value, the total transaction amount of all orders.
+    relevant_columns:
+      - fact_order.order_amount
+    alias: [gross merchandise value, total sales, total revenue]
+  - name: AOV
+    description: Average Order Value, the average transaction amount per order.
+    relevant_columns:
+      - fact_order.order_quantity
+    alias: [average order value, average order amount, average ticket size]

@@ -138,6 +138,40 @@ Open http://localhost:5173 and try:
 - *"Show me the top 5 customers by order amount"*
 - *"Which brand had the highest sales in California?"*
 
+## Benchmark
+
+Evaluated using **Execution Accuracy (EX)** — the industry-standard metric for Text-to-SQL systems (used by Spider, BIRD benchmarks). Each query result is validated against gold-standard SQL output, not just query success.
+
+**Overall: 95.6% EX on 45 queries across 9 categories**
+
+```
+Category                        Accuracy
+────────────────────────────────────────
+Simple Aggregation              █████ 5/5  (100%)
+Single Dimension Filtering      █████ 5/5  (100%)
+Multi-Dimension Analysis        █████ 5/5  (100%)
+Ranking / Top-N                 █████ 5/5  (100%)
+Computed Metrics                █████ 5/5  (100%)
+Time-Based                      ████░ 4/5  ( 80%)
+Complex Multi-Table Joins       █████ 5/5  (100%)
+Ambiguous / Colloquial          ████░ 4/5  ( 80%)
+Edge Cases & Stress Tests       █████ 5/5  (100%)
+────────────────────────────────────────
+Total                          43/45 (95.6%)
+```
+
+Run the benchmark yourself:
+```bash
+cd backend
+python tests/test_accuracy.py
+```
+
+## Demo
+
+![DataQuery Agent Demo](docs/demo-screenshot.png)
+
+*The agent processes a natural language query through 12 pipeline stages and returns structured results.*
+
 ## Example Queries
 
 | Natural Language Question | Generated SQL |

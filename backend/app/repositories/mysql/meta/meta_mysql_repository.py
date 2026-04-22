@@ -45,10 +45,24 @@ class MetaMySQLRepository:
 
     async def get_key_columns_by_table_id(self, table_id: str) -> list[ColumnInfo]:
         sql = """
-            select * 
-            from column_info 
-            where table_id = :table_id 
+            select *
+            from column_info
+            where table_id = :table_id
             and role in ('primary_key', 'foreign_key')
         """
         result = await self.session.execute(text(sql), {"table_id": table_id})
+        return [ColumnInfo(**row) for row in result.mappings().fetchall()]
+
+    async def get_all_tables(self) -> list[TableInfo]:
+        result = await self.session.execute(text("SELECT * FROM table_info"))
+        return [TableInfoMapper.to_entity(TableInfoMySQL(**row)) for row in result.mappings().fetchall()]
+
+    async def get_columns_by_table_name(self, table_name: str) -> list[ColumnInfo]:
+        sql = """
+            SELECT c.* FROM column_info c
+            JOIN table_info t ON c.table_id = t.id
+            WHERE t.name = :table_name
+            ORDER BY c.role
+        """
+        result = await self.session.execute(text(sql), {"table_name": table_name})
         return [ColumnInfo(**row) for row in result.mappings().fetchall()]

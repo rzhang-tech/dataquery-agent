@@ -19,6 +19,7 @@ async def recall_column(state: DataAgentState, runtime: Runtime[DataAgentContext
 
     embedding_client = runtime.context["embedding_client"]
     column_qdrant_repository = runtime.context["column_qdrant_repository"]
+    redis_client = runtime.context["redis_client"]
 
     try:
         # Use LLM to expand keywords
@@ -38,7 +39,12 @@ async def recall_column(state: DataAgentState, runtime: Runtime[DataAgentContext
         keywords = list(set(keywords + result))
         logger.info(f"Column recall expanded keywords: {keywords}")
         for keyword in keywords:
-            embedding = await embedding_client.aembed_query(keyword)
+            # Try Redis cache for embedding
+            embedding = await redis_client.get_embedding(keyword)
+            if embedding is None:
+                embedding = await embedding_client.aembed_query(keyword)
+                await redis_client.set_embedding(keyword, embedding)
+
             payloads: list[ColumnInfo] = await column_qdrant_repository.search(
                 embedding
             )

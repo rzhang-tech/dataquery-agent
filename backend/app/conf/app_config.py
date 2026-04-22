@@ -60,6 +60,22 @@ class ESConfig:
 
 
 @dataclass
+class RedisConfig:
+    host: str
+    port: int
+    db: int = 0
+
+
+@dataclass
+class PGConfig:
+    host: str
+    port: int
+    user: str
+    password: str
+    database: str
+
+
+@dataclass
 class LLMConfig:
     model_name: str
     api_key: str
@@ -75,6 +91,8 @@ class AppConfig:
     qdrant: QdrantConfig
     embedding: EmbeddingConfig
     es: ESConfig
+    redis: RedisConfig
+    db_logs: PGConfig
     llm: LLMConfig
 
 

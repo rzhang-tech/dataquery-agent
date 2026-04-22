@@ -50,6 +50,29 @@ services:
     volumes:
       - dq_qdrant_data:/qdrant/storage
 
+  dq-redis:
+    image: redis:7-alpine
+    container_name: dq-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - dq_redis_data:/data
+
+  dq-postgres:
+    image: postgres:16-alpine
+    container_name: dq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dataquery
+      POSTGRES_PASSWORD: dataquery123
+      POSTGRES_DB: query_logs
+    ports:
+      - "5433:5432"
+    volumes:
+      - dq_pg_data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d
+
   dq-embedding:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
     container_name: dq-embedding
@@ -67,3 +90,5 @@ volumes:
   dq_mysql_data:
   dq_es_data:
   dq_qdrant_data:
+  dq_redis_data:
+  dq_pg_data:

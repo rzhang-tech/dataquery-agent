@@ -19,6 +19,7 @@ async def recall_metric(state: DataAgentState, runtime: Runtime[DataAgentContext
 
     embedding_client = runtime.context['embedding_client']
     metric_qdrant_repository = runtime.context['metric_qdrant_repository']
+    redis_client = runtime.context['redis_client']
 
     try:
         # Use LLM to expand keywords
@@ -35,7 +36,12 @@ async def recall_metric(state: DataAgentState, runtime: Runtime[DataAgentContext
         keywords = list(set(keywords + result))
         logger.info(f"Metric recall expanded keywords: {keywords}")
         for keyword in keywords:
-            embedding = await embedding_client.aembed_query(keyword)
+            # Try Redis cache for embedding
+            embedding = await redis_client.get_embedding(keyword)
+            if embedding is None:
+                embedding = await embedding_client.aembed_query(keyword)
+                await redis_client.set_embedding(keyword, embedding)
+
             payloads: list[MetricInfo] = await metric_qdrant_repository.search(embedding)
             for payload in payloads:
                 metric_id = payload.id

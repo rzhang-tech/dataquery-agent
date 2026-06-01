@@ -8,6 +8,7 @@ from app.agent.nodes.add_extra_context import add_extra_context
 from app.agent.nodes.correct_sql import correct_sql
 from app.agent.nodes.execute_sql import execute_sql
 from app.agent.nodes.extract_keywords import extract_keywords
+from app.agent.nodes.fail_sql import fail_sql
 from app.agent.nodes.filter_metric import filter_metric
 from app.agent.nodes.filter_table import filter_table
 from app.agent.nodes.generate_sql import generate_sql
@@ -45,6 +46,7 @@ graph_builder.add_node("generate_sql", generate_sql)
 graph_builder.add_node("validate_sql", validate_sql)
 graph_builder.add_node("correct_sql", correct_sql)
 graph_builder.add_node("execute_sql", execute_sql)
+graph_builder.add_node("fail_sql", fail_sql)
 
 # Add edges
 graph_builder.add_edge(START, "extract_keywords")
@@ -61,12 +63,24 @@ graph_builder.add_edge("filter_metric", "add_extra_context")
 graph_builder.add_edge("add_extra_context", "generate_sql")
 graph_builder.add_edge("generate_sql", "validate_sql")
 
-graph_builder.add_conditional_edges("validate_sql",
-                                    lambda state: "execute_sql" if state["error"] is None else "correct_sql",
-                                    {"execute_sql": "execute_sql", "correct_sql": "correct_sql"})
+MAX_CORRECTION_ATTEMPTS = 3
 
-graph_builder.add_edge("correct_sql", "execute_sql")
+
+def route_after_validation(state):
+    if state["error"] is None:
+        return "execute_sql"
+    if state.get("correction_attempts", 0) >= MAX_CORRECTION_ATTEMPTS:
+        return "fail_sql"
+    return "correct_sql"
+
+
+graph_builder.add_conditional_edges("validate_sql",
+                                    route_after_validation,
+                                    {"execute_sql": "execute_sql", "correct_sql": "correct_sql", "fail_sql": "fail_sql"})
+
+graph_builder.add_edge("correct_sql", "validate_sql")
 graph_builder.add_edge("execute_sql", END)
+graph_builder.add_edge("fail_sql", END)
 
 graph = graph_builder.compile()
 

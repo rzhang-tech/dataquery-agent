@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import PromptTemplate
 from langgraph.runtime import Runtime
@@ -39,15 +41,21 @@ async def recall_column(state: DataAgentState, runtime: Runtime[DataAgentContext
         keywords = list(set(keywords + result))
         logger.info(f"Column recall expanded keywords: {keywords}")
         for keyword in keywords:
-            # Try Redis cache for embedding
-            embedding = await redis_client.get_embedding(keyword)
-            if embedding is None:
-                embedding = await embedding_client.aembed_query(keyword)
-                await redis_client.set_embedding(keyword, embedding)
+            cached_payloads = await redis_client.get_search_result("qdrant:columns", keyword)
+            if cached_payloads is not None:
+                payloads = [ColumnInfo(**payload) for payload in cached_payloads]
+                logger.info(f"Column recall cache hit: {keyword}")
+            else:
+                # Try Redis cache for embedding
+                embedding = await redis_client.get_embedding(keyword)
+                if embedding is None:
+                    embedding = await embedding_client.aembed_query(keyword)
+                    await redis_client.set_embedding(keyword, embedding)
 
-            payloads: list[ColumnInfo] = await column_qdrant_repository.search(
-                embedding
-            )
+                payloads: list[ColumnInfo] = await column_qdrant_repository.search(
+                    embedding
+                )
+                await redis_client.set_search_result("qdrant:columns", keyword, [asdict(payload) for payload in payloads])
             for payload in payloads:
                 column_id = payload.id
                 if column_id not in retrieved_columns_map:

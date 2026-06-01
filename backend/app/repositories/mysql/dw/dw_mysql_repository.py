@@ -1,6 +1,8 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sql_safety import validate_readonly_sql
+
 
 class DWMySQLRepository:
     def __init__(self, session: AsyncSession):
@@ -25,8 +27,10 @@ class DWMySQLRepository:
         return {'version': version, 'dialect': dialect}
 
     async def validate_sql(self, sql):
-        await self.session.execute(text(f"explain {sql}"))
+        safe_sql = validate_readonly_sql(sql)
+        await self.session.execute(text(f"explain {safe_sql}"))
 
     async def execute_sql(self, sql):
-        result = await self.session.execute(text(sql))
+        safe_sql = validate_readonly_sql(sql)
+        result = await self.session.execute(text(safe_sql))
         return [dict(row) for row in result.mappings().fetchall()]

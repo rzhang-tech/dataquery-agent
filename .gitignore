@@ -1,4 +1,5 @@
 # API keys - never commit real keys
+.env
 backend/conf/app_config.yaml
 
 # Python

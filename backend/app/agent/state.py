@@ -56,3 +56,4 @@ class DataAgentState(TypedDict):
     sql: str  # Generated SQL
 
     error: str  # SQL validation error message
+    correction_attempts: int  # Number of SQL correction attempts

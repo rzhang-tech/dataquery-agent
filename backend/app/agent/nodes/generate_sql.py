@@ -7,6 +7,7 @@ from app.agent.context import DataAgentContext
 from app.agent.llm import llm
 from app.agent.state import DataAgentState
 from app.core.log import logger
+from app.core.sql_safety import sanitize_sql
 from app.prompt.prompt_loader import load_prompt
 
 
@@ -35,10 +36,11 @@ async def generate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]
              "db_info": yaml.dump(db_info, allow_unicode=True, sort_keys=False)
              })
 
+        sql = sanitize_sql(result)
         writer({"type": "progress", "step": "Generate SQL", "status": "success"})
-        writer({"type": "sql", "sql": result})
-        logger.info(f"Generated SQL: {result}")
-        return {"sql": result}
+        writer({"type": "sql", "sql": sql})
+        logger.info(f"Generated SQL: {sql}")
+        return {"sql": sql, "correction_attempts": 0}
     except Exception as e:
         writer({"type": "progress", "step": "Generate SQL", "status": "error"})
         logger.error(f"SQL generation failed: {str(e)}")

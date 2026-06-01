@@ -38,7 +38,20 @@ es:
   port: 9201
   index_name: data_agent
 
+redis:
+  host: localhost
+  port: 6380
+  db: 0
+
+db_logs:
+  host: localhost
+  port: 5433
+  user: dataquery
+  password: dataquery123
+  database: query_logs
+
 llm:
   model_name: gemini-2.5-flash
   api_key: YOUR_GEMINI_API_KEY_HERE
   provider: google_genai
+  base_url: ""

@@ -13,6 +13,11 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(query_router)
 
 
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 # Add middleware to generate a unique request_id for each request
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):

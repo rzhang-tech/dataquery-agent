@@ -8,6 +8,11 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [messages, setMessages] = useState([])
   const messagesEl = useRef(null)
+  const examples = [
+    'What are the total sales by region?',
+    'Top 5 customers by order amount',
+    'Monthly revenue trend for Electronics in the South',
+  ]
 
   function scrollToBottom() {
     const el = messagesEl.current
@@ -89,6 +94,14 @@ export default function App() {
               type: 'error',
               content: data.message || 'An error occurred',
             }])
+          } else if (data.type === 'sql') {
+            setMessages(prev => [...prev, {
+              role: 'assistant',
+              type: 'sql',
+              sql: data.sql,
+              source: data.source || 'generation',
+              attempt: data.attempt,
+            }])
           }
         }
       }
@@ -113,6 +126,17 @@ export default function App() {
   return (
     <div className="chat-page">
       <div className="messages" ref={messagesEl}>
+        {messages.length === 0 && (
+          <div className="welcome">
+            <h1>DataQuery Agent</h1>
+            <p>Ask business questions and watch the LangGraph pipeline generate safe SQL.</p>
+            <div className="example-row">
+              {examples.map(example => (
+                <button key={example} onClick={() => setQuestion(example)}>{example}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {messages.map((msg, idx) => (
           <div key={idx} className={`message-row ${msg.role}`}>
             {msg.role === 'assistant' && <div className="avatar">🤖</div>}
@@ -147,6 +171,16 @@ export default function App() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+
+              {msg.type === 'sql' && (
+                <div className="sql-block">
+                  <div className="sql-meta">
+                    <span>{msg.source === 'correction' ? `Corrected SQL #${msg.attempt}` : 'Generated SQL'}</span>
+                    <button onClick={() => navigator.clipboard?.writeText(msg.sql)}>Copy</button>
+                  </div>
+                  <pre><code>{msg.sql}</code></pre>
                 </div>
               )}
 

@@ -1,207 +1,150 @@
 # DataQuery Agent
 
-A natural language to SQL agent that converts business questions into executable SQL queries against a star-schema data warehouse. Built with LangGraph for multi-step agent orchestration and a RAG (Retrieval-Augmented Generation) pipeline for schema-aware SQL generation.
+Natural-language-to-SQL demo for a star-schema warehouse. The system uses LangGraph to orchestrate schema retrieval, SQL generation, validation, correction, execution, and real-time progress streaming to a React UI.
 
-![Python](https://img.shields.io/badge/Python-3.12+-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.128+-green)
-![Vue](https://img.shields.io/badge/Vue-3.5-brightgreen)
-![LangGraph](https://img.shields.io/badge/LangGraph-1.0+-orange)
+## Highlights
+
+- LangGraph directed workflow with parallel Qdrant/Elasticsearch retrieval branches.
+- FastAPI async backend with Server-Sent Events for live pipeline progress.
+- React frontend that shows agent stages, generated/corrected SQL, and result tables.
+- MySQL star-schema warehouse with metadata-driven schema context.
+- Qdrant vector recall for columns and metrics, Elasticsearch full-text recall for values.
+- Redis cache for embeddings and retrieval results.
+- SQL validation and self-correction loop with read-only SQL guardrails.
+- PostgreSQL query and node-level execution logs.
+- MCP server exposing query, table-listing, and schema tools for AI assistants.
+- Docker Compose deployment target for an EC2 demo.
 
 ## Architecture
 
+```text
+User question
+  -> Extract keywords
+  -> Parallel retrieval
+       -> Column recall: Qdrant + Redis cache
+       -> Metric recall: Qdrant + Redis cache
+       -> Value recall: Elasticsearch + Redis cache
+  -> Merge retrieved context
+  -> Filter tables and metrics
+  -> Add database/date context
+  -> Generate SQL
+  -> Validate SQL
+       -> success: execute SQL
+       -> failure: correct SQL and revalidate, up to 3 attempts
+  -> Stream SQL, progress, and results to React UI
 ```
-User Question
-      │
-      ▼
-┌─────────────────┐
-│ Extract Keywords │  ← spaCy NLP (POS tagging + lemmatization)
-└─────────────────┘
-      │
-      ▼
-┌─────────────────────────────────────────────┐
-│         3-Way Parallel RAG Retrieval         │
-│  ┌──────────┐  ┌──────────┐  ┌───────────┐  │
-│  │  Column   │  │  Metric  │  │   Value   │  │
-│  │  Recall   │  │  Recall  │  │  Recall   │  │
-│  │ (Qdrant)  │  │ (Qdrant) │  │   (ES)    │  │
-│  └──────────┘  └──────────┘  └───────────┘  │
-└─────────────────────────────────────────────┘
-      │
-      ▼
-┌─────────────────┐
-│  Merge & Filter  │  ← LLM-based table/metric selection
-└─────────────────┘
-      │
-      ▼
-┌─────────────────┐
-│  Generate SQL    │  ← LLM with full schema context
-└─────────────────┘
-      │
-      ▼
-┌─────────────────┐
-│ Validate & Fix   │  ← Syntax check + LLM correction loop
-└─────────────────┘
-      │
-      ▼
-┌─────────────────┐
-│  Execute SQL     │  ← Against star-schema DW
-└─────────────────┘
-```
-
-## Key Features
-
-- **Multi-path RAG retrieval**: Parallel vector search (Qdrant) for column/metric recall + full-text search (Elasticsearch) for value matching, maximizing schema coverage
-- **LangGraph agent orchestration**: 12-node directed graph with conditional branching, parallel execution, and retry logic for SQL correction
-- **LLM-powered query understanding**: Uses keyword expansion prompts to bridge the gap between natural language and database schema
-- **Self-correcting SQL pipeline**: Validates generated SQL against the database, automatically detects and fixes errors through an LLM correction loop
-- **Streaming SSE responses**: Real-time progress updates streamed to the frontend via Server-Sent Events
 
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Agent Framework | LangGraph |
-| LLM | Google Gemini 2.5 Flash (via LangChain) |
-| Embedding | BGE-large-en-v1.5 (1024-dim) via HuggingFace TEI |
-| Vector DB | Qdrant |
-| Full-text Search | Elasticsearch 8.x |
-| Backend | FastAPI (async), SQLAlchemy |
-| Frontend | Vue 3 + Vite |
-| Database | MySQL 8.0 (star schema) |
-| Tokenizer | spaCy (en_core_web_sm) |
-| Infra | Docker Compose |
+| --- | --- |
+| Agent orchestration | LangGraph |
+| Backend | FastAPI, SQLAlchemy async |
+| Frontend | React, Vite, nginx |
+| LLM | Google Gemini via LangChain |
+| Embeddings | BGE-large-en-v1.5 via HuggingFace TEI |
+| Warehouse | MySQL 8 |
+| Vector search | Qdrant |
+| Full-text search | Elasticsearch 8 |
+| Cache | Redis |
+| Logging | PostgreSQL |
+| Deployment | Docker Compose on EC2 |
 
-## Data Model
+## Local/EC2 Quick Start
 
-Star schema with 4 dimension tables and 1 fact table:
+1. Create the environment file:
 
-- `fact_order` — 200 order records with amount, quantity, dates
-- `dim_region` — US states and regions (California, New York, Texas, etc.)
-- `dim_customer` — 20 customers with membership levels (Gold/Silver/Bronze/Platinum)
-- `dim_product` — 30 products across 6 categories (Electronics, Apparel, Food, etc.)
-- `dim_date` — Date dimension for time-based analysis
+```bash
+cp .env.example .env
+vim .env
+```
 
-## Quick Start
+Set `GEMINI_API_KEY`.
 
-### Prerequisites
-
-- Docker & Docker Compose
-- Python 3.12+
-- Node.js 18+
-- A Google Gemini API key
-
-### 1. Download the embedding model
+2. Download the embedding model before the first run:
 
 ```bash
 pip install huggingface-hub
 huggingface-cli download BAAI/bge-large-en-v1.5 --local-dir docker/embedding/bge-large-en-v1.5
 ```
 
-### 2. Start infrastructure
+3. Start the stack:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-This launches MySQL, Elasticsearch, Qdrant, and the embedding service.
-
-### 3. Configure API key
+4. Build the metadata knowledge base after MySQL, Qdrant, Elasticsearch, and the embedding service are ready:
 
 ```bash
-cp backend/conf/app_config.yaml.example backend/conf/app_config.yaml
-# Edit app_config.yaml and set your API key
+docker compose run --rm dq-backend python -m app.scripts.build_meta_knowledge -c conf/meta_config.yaml
 ```
 
-### 4. Install dependencies & build knowledge base
+5. Open the demo:
+
+```text
+http://<EC2_PUBLIC_IP>/
+```
+
+Health check:
 
 ```bash
-cd backend
-pip install -e .
-python -m spacy download en_core_web_sm
-python -m app.scripts.build_meta_knowledge -c conf/meta_config.yaml
+curl http://localhost:8000/health
 ```
 
-### 5. Start the application
+## EC2 Notes
+
+For a simple portfolio deployment, a single EC2 instance with Docker Compose is enough. Open inbound security-group ports `22` and `80`. Keep backend and data-service ports closed to the public unless you need temporary debugging access.
+
+Useful commands:
 
 ```bash
-# Terminal 1: Backend
-cd backend
-python main.py
-
-# Terminal 2: Frontend
-cd frontend
-npm install && npm run dev
+docker compose ps
+docker compose logs -f dq-backend
+docker compose logs -f dq-frontend
+docker compose restart dq-backend
 ```
-
-Open http://localhost:5173 and try:
-- *"What is the total sales revenue by region?"*
-- *"Show me the top 5 customers by order amount"*
-- *"Which brand had the highest sales in California?"*
 
 ## Benchmark
 
-Evaluated using **Execution Accuracy (EX)** — the industry-standard metric for Text-to-SQL systems (used by Spider, BIRD benchmarks). Each query result is validated against gold-standard SQL output, not just query success.
+The repository includes a reproducible execution-accuracy smoke benchmark:
 
-**Overall: 95.6% EX on 45 queries across 9 categories**
-
-```
-Category                        Accuracy
-────────────────────────────────────────
-Simple Aggregation              █████ 5/5  (100%)
-Single Dimension Filtering      █████ 5/5  (100%)
-Multi-Dimension Analysis        █████ 5/5  (100%)
-Ranking / Top-N                 █████ 5/5  (100%)
-Computed Metrics                █████ 5/5  (100%)
-Time-Based                      ████░ 4/5  ( 80%)
-Complex Multi-Table Joins       █████ 5/5  (100%)
-Ambiguous / Colloquial          ████░ 4/5  ( 80%)
-Edge Cases & Stress Tests       █████ 5/5  (100%)
-────────────────────────────────────────
-Total                          43/45 (95.6%)
-```
-
-Run the benchmark yourself:
 ```bash
 cd backend
 python tests/test_accuracy.py
 ```
 
-## Demo
+Latest checked report: `43/45`, or `95.6%` execution accuracy across 45 queries in 9 categories. The benchmark validates returned result content, not only whether SQL execution succeeds.
 
-![DataQuery Agent Demo](docs/demo-screenshot.png)
+## MCP Server
 
-*The agent processes a natural language query through 12 pipeline stages and returns structured results.*
+The MCP server wraps the FastAPI backend and exposes:
 
-## Example Queries
+- `query_database`
+- `list_tables`
+- `get_table_schema`
 
-| Natural Language Question | Generated SQL |
-|--------------------------|---------------|
-| Total revenue by region | `SELECT r.region_name, SUM(f.order_amount) FROM fact_order f JOIN dim_region r ON ... GROUP BY r.region_name` |
-| Gold members with most orders | `SELECT c.customer_name, COUNT(*) FROM fact_order f JOIN dim_customer c ON ... WHERE c.membership_level = 'Gold' GROUP BY ... ORDER BY ... DESC` |
-| Monthly sales trend for Electronics | `SELECT d.month, SUM(f.order_amount) FROM fact_order f JOIN dim_product p ON ... JOIN dim_date d ON ... WHERE p.category = 'Electronics' GROUP BY d.month` |
+Run it after the backend is available:
 
-## Project Structure
-
-```
-├── docker-compose.yaml
-├── docker/mysql/              # DDL + seed data
-├── backend/
-│   ├── main.py                # FastAPI entry point
-│   ├── conf/                  # App config + meta config
-│   ├── prompts/               # 7 LLM prompt templates
-│   └── app/
-│       ├── agent/
-│       │   ├── graph.py       # LangGraph workflow definition
-│       │   ├── state.py       # Agent state schema
-│       │   └── nodes/         # 12 agent nodes
-│       ├── api/               # REST endpoints (SSE streaming)
-│       ├── clients/           # DB/ES/Qdrant/Embedding clients
-│       ├── repositories/      # Data access layer
-│       ├── services/          # Business logic
-│       └── scripts/           # Knowledge base builder
-└── frontend/                  # Vue 3 SPA
+```bash
+cd mcp_server
+python server.py --backend-url http://localhost:8000
 ```
 
-## License
+## Example Questions
 
-MIT
+- What are the total sales by region?
+- Top 5 customers by order amount
+- Which brand has the highest sales?
+- Monthly revenue trend for Electronics in the South
+- Percentage of total sales by region
+
+## Project Layout
+
+```text
+backend/      FastAPI, LangGraph workflow, retrieval, SQL execution
+frontend/     React UI and nginx production image
+docker/       MySQL/PostgreSQL seed scripts
+mcp_server/   MCP stdio server for assistant integration
+docs/         Screenshots and project notes
+```

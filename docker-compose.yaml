@@ -1,4 +1,32 @@
 services:
+  dq-backend:
+    build:
+      context: ./backend
+    container_name: dq-backend
+    restart: unless-stopped
+    environment:
+      APP_CONFIG_FILE: /app/conf/app_config.docker.yaml
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - dq-mysql
+      - dq-elasticsearch
+      - dq-qdrant
+      - dq-redis
+      - dq-postgres
+      - dq-embedding
+
+  dq-frontend:
+    build:
+      context: ./frontend
+    container_name: dq-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - dq-backend
+
 
   dq-mysql:
     image: mysql:8.0

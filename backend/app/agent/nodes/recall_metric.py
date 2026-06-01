@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import PromptTemplate
 from langgraph.runtime import Runtime
@@ -36,13 +38,19 @@ async def recall_metric(state: DataAgentState, runtime: Runtime[DataAgentContext
         keywords = list(set(keywords + result))
         logger.info(f"Metric recall expanded keywords: {keywords}")
         for keyword in keywords:
-            # Try Redis cache for embedding
-            embedding = await redis_client.get_embedding(keyword)
-            if embedding is None:
-                embedding = await embedding_client.aembed_query(keyword)
-                await redis_client.set_embedding(keyword, embedding)
+            cached_payloads = await redis_client.get_search_result("qdrant:metrics", keyword)
+            if cached_payloads is not None:
+                payloads = [MetricInfo(**payload) for payload in cached_payloads]
+                logger.info(f"Metric recall cache hit: {keyword}")
+            else:
+                # Try Redis cache for embedding
+                embedding = await redis_client.get_embedding(keyword)
+                if embedding is None:
+                    embedding = await embedding_client.aembed_query(keyword)
+                    await redis_client.set_embedding(keyword, embedding)
 
-            payloads: list[MetricInfo] = await metric_qdrant_repository.search(embedding)
+                payloads: list[MetricInfo] = await metric_qdrant_repository.search(embedding)
+                await redis_client.set_search_result("qdrant:metrics", keyword, [asdict(payload) for payload in payloads])
             for payload in payloads:
                 metric_id = payload.id
                 if metric_id not in retrieved_metrics_map:

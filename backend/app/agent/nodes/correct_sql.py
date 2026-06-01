@@ -7,6 +7,7 @@ from app.agent.context import DataAgentContext
 from app.agent.llm import llm
 from app.agent.state import DataAgentState
 from app.core.log import logger
+from app.core.sql_safety import sanitize_sql
 from app.prompt.prompt_loader import load_prompt
 
 
@@ -16,6 +17,7 @@ async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
 
     sql = state["sql"]
     error = state["error"]
+    attempts = state.get("correction_attempts", 0) + 1
 
     query = state["query"]
     table_infos = state["table_infos"]
@@ -38,9 +40,11 @@ async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
              "sql": sql,
              "error": error
              })
-        writer({"type": "progress", "step": "Correct SQL", "status": "success"})
-        logger.info(f"Corrected SQL: {result}")
-        return {"sql": result}
+        sql = sanitize_sql(result)
+        writer({"type": "progress", "step": "Correct SQL", "status": "success", "attempt": attempts})
+        writer({"type": "sql", "sql": sql, "source": "correction", "attempt": attempts})
+        logger.info(f"Corrected SQL attempt {attempts}: {sql}")
+        return {"sql": sql, "correction_attempts": attempts}
     except Exception as e:
         writer({"type": "progress", "step": "Correct SQL", "status": "error"})
         logger.error(f"SQL correction failed: {str(e)}")

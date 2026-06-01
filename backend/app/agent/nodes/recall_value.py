@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import asdict
 
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import PromptTemplate
@@ -20,6 +21,7 @@ async def recall_value(state: DataAgentState, runtime: Runtime[DataAgentContext]
     keywords = state["keywords"]
 
     value_es_repository = runtime.context["value_es_repository"]
+    redis_client = runtime.context["redis_client"]
 
     try:
         # Use LLM to expand keywords
@@ -35,7 +37,13 @@ async def recall_value(state: DataAgentState, runtime: Runtime[DataAgentContext]
         keywords = list(set(keywords + result))
         logger.info(f"Value recall expanded keywords: {keywords}")
         for keyword in keywords:
-            values: list[ValueInfo] = await value_es_repository.search(keyword)
+            cached_values = await redis_client.get_search_result("es:values", keyword)
+            if cached_values is not None:
+                values = [ValueInfo(**value) for value in cached_values]
+                logger.info(f"Value recall cache hit: {keyword}")
+            else:
+                values: list[ValueInfo] = await value_es_repository.search(keyword)
+                await redis_client.set_search_result("es:values", keyword, [asdict(value) for value in values])
             for value in values:
                 value_id = value.id
                 if value_id not in values_map:

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import os
 from pathlib import Path
 
 from omegaconf import OmegaConf
@@ -96,7 +97,7 @@ class AppConfig:
     llm: LLMConfig
 
 
-config_file = Path(__file__).parents[2] / 'conf' / 'app_config.yaml'
+config_file = Path(os.getenv("APP_CONFIG_FILE", Path(__file__).parents[2] / 'conf' / 'app_config.yaml'))
 context = OmegaConf.load(config_file)
 schema = OmegaConf.structured(AppConfig)
 app_config: AppConfig = OmegaConf.to_object(OmegaConf.merge(schema, context))
